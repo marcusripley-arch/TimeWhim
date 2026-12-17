@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>TimeWhim · Один шаг</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5efe5;color:#282923;font:16px/1.5 system-ui,sans-serif}main{max-width:530px;margin:auto;padding:32px 18px}header{margin:0 0 24px}header span{color:#51654b;font-weight:800;letter-spacing:.08em}h1{font-size:clamp(34px,8vw,50px);letter-spacing:-.055em;line-height:1.03;margin:14px 0 10px}h2{margin:.15em 0 .35em;overflow-wrap:anywhere}p{margin:0 0 16px;overflow-wrap:anywhere}.card{padding:clamp(17px,5vw,30px);background:#fffdf8;border:1px solid #d9d1c2;border-radius:22px;box-shadow:0 7px 28px #3a32240b}label{font-weight:670;display:block;margin:0 0 14px}input,select,button{font:inherit;min-height:46px;border-radius:11px}input,select{margin-top:4px;display:block;width:100%;padding:8px 12px;border:1px solid #a99f90;background:white;color:#282923}button{cursor:pointer;padding:8px 13px;border:1px solid #cfc6b7;color:#282923;background:#f4f0e7;font-weight:650}button.primary{background:#354c36;color:white;border-color:#354c36}.row{display:flex;flex-wrap:wrap;gap:8px}.sub,.small{color:#54574c}.small{font-size:.85rem}.badge{display:inline-block;background:#e4ebdd;color:#354c36;padding:5px 10px;border-radius:20px;font-weight:700;font-size:.85rem}.actions{margin-top:20px}footer{margin-top:16px}:focus-visible{outline:3px solid #648657;outline-offset:3px}[hidden]{display:none!important}
+</style></head><body><main><header><span>TIMEWHIM</span><h1>Один шаг на сегодня</h1><p class="sub">Выбери, что важно, и начни с того, на что есть время.</p></header>
+<form id="plan" class="card"><label>Фокус<input id="goal" maxlength="100" required placeholder="Например, английский"></label><label>Следующий шаг<input id="step" maxlength="180" required placeholder="Например, пройти один урок"></label><label>Сколько времени есть?<select id="minutes"><option>5</option><option>10</option><option selected>20</option><option>30</option><option>45</option><option>60</option></select></label><div class="row"><button class="primary" type="submit">Сохранить шаг</button><button type="button" id="sample">Подставить пример</button><button type="button" id="cancelEdit" hidden>Отмена</button></div></form>
+<section id="current" class="card" hidden aria-label="Текущий шаг"><span id="badge" class="badge"></span><h2 id="displayGoal" tabindex="-1"></h2><p id="displayStep"></p><div id="openActions" class="row actions"><button class="primary" id="complete">Готово</button><button id="shorten">Сделать короче</button><button id="edit">Изменить</button></div><div id="doneActions" class="row actions" hidden><button class="primary" id="next">Новый фокус</button><button id="undo">Вернуть шаг</button></div>
+<form id="mini" hidden class="actions"><p class="small">Выбери меньшую часть дела, а не просто меньше минут на тот же объём.</p><label>Облегчённый шаг<input id="miniStep" maxlength="180" required placeholder="Например, повторить три слова"></label><label>Минуты<select id="miniMinutes"></select></label><div class="row"><button class="primary" type="submit">Заменить текущий шаг</button><button type="button" id="cancelMini">Отмена</button></div></form></section>
+<footer class="small"><p id="storageNote" role="status">План хранится в этом браузере, без аккаунта и синхронизации.</p><noscript>Для работы планировщика нужен JavaScript.</noscript></footer></main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id), key='timewhim.planner.v1', durations=[5,10,20,30,45,60];
+let plan=null;
+try{const v=JSON.parse(localStorage.getItem(key));if(v&&typeof v.goal==='string'&&typeof v.step==='string'&&[2,...durations].includes(v.minutes)&&typeof v.done==='boolean')plan=v;}catch{storageError();}
+function storageError(){el('storageNote').textContent='Браузер не дал доступ к хранилищу. План может пропасть при закрытии страницы.';}
+function save(){try{if(plan)localStorage.setItem(key,JSON.stringify(plan));else localStorage.removeItem(key);}catch{storageError();}}
+function render(editing=false){
+  el('plan').hidden=!!plan&&!editing;el('current').hidden=!plan||editing;
+  el('cancelEdit').hidden=!editing;el('mini').hidden=true;
+  if(!plan)return;
+  el('displayGoal').textContent=plan.goal;el('displayStep').textContent=plan.step;
+  el('badge').textContent=plan.done?'Выполнено':plan.minutes+' мин';
+  el('openActions').hidden=plan.done;el('doneActions').hidden=!plan.done;
+  el('shorten').hidden=plan.minutes<=2;
+}
+function commit(){save();render();if(plan)el('displayGoal').focus();else el('goal').focus();}
+function normalize(input){const value=input.value.trim();input.setCustomValidity(value?'':'Напиши хотя бы одно слово.');if(!value)input.reportValidity();return value;}
+for(const id of ['goal','step','miniStep'])el(id).addEventListener('input',()=>el(id).setCustomValidity(''));
+el('plan').addEventListener('submit',e=>{e.preventDefault();const goal=normalize(el('goal')),step=normalize(el('step'));if(!goal||!step)return;plan={goal,step,minutes:Number(el('minutes').value),done:false};commit();});
+function setMinutes(v){const select=el('minutes');if(![...select.options].some(o=>Number(o.value)===v))select.prepend(new Option(String(v),String(v)));select.value=String(v);}
+el('sample').onclick=()=>{el('goal').value='Английский';el('step').value='Пройти один урок';el('goal').setCustomValidity('');el('step').setCustomValidity('');setMinutes(20);el('goal').focus();};
+el('edit').onclick=()=>{el('goal').value=plan.goal;el('step').value=plan.step;el('goal').setCustomValidity('');el('step').setCustomValidity('');setMinutes(plan.minutes);render(true);el('goal').focus();};
+el('cancelEdit').onclick=()=>{render();el('edit').focus();};
+el('shorten').onclick=()=>{const select=el('miniMinutes');select.replaceChildren(...[2,...durations].filter(v=>v<plan.minutes).map(v=>new Option(String(v),String(v))));select.value=String(plan.minutes>5?5:2);el('miniStep').value='';el('miniStep').setCustomValidity('');el('mini').hidden=false;el('miniStep').focus();};
+el('cancelMini').onclick=()=>{el('mini').hidden=true;el('shorten').focus();};
+el('mini').addEventListener('submit',e=>{e.preventDefault();const input=el('miniStep'),step=normalize(input),minutes=Number(el('miniMinutes').value);if(!step||!(minutes<plan.minutes))return;if(step===plan.step){input.setCustomValidity('Напиши меньшую часть текущего шага.');input.reportValidity();return;}plan={...plan,step,minutes};commit();});
+el('complete').onclick=()=>{plan.done=true;commit();};el('undo').onclick=()=>{plan.done=false;commit();};
+el('next').onclick=()=>{plan=null;el('plan').reset();setMinutes(20);commit();};
+render();
+</script></body></html>
